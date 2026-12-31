@@ -16,16 +16,9 @@ public sealed record OrderResponse(
     public static OrderResponse From(Order order, OrderDescriber describer) => new(
         order.Id,
         order.Status,
-        TextFor(order.Status),
+        OrderStatusRules.TextFor(order.Status),
         PriceResponse.From(order.Price, describer),
         new TipRequest(order.Tip.Kind, (order.Tip.Value / 100m).ToString("0.00", CultureInfo.InvariantCulture)),
         order.CreatedAt,
         order.UpdatedAt);
-
-    private static string TextFor(OrderStatus status) => status switch
-    {
-        OrderStatus.NotStarted => "Not Started",
-        OrderStatus.ReadyForPickup => "Ready for Pickup",
-        _ => status.ToString(),
-    };
 }

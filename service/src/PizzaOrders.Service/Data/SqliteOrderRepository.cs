@@ -103,6 +103,16 @@ public sealed class SqliteOrderRepository(Database database) : IOrderRepository
         return true;
     }
 
+    public bool TryMove(Guid id, OrderStatus from, OrderStatus to, DateTimeOffset now)
+    {
+        using var connection = database.Open();
+
+        // The status check and the change are one statement, so two callers can't both succeed.
+        return connection.Execute(
+            "UPDATE orders SET status = @to, updated_at = @now WHERE id = @id AND status = @from",
+            new { id = Key(id), from = from.ToString(), to = to.ToString(), now = WriteTime(now) }) == 1;
+    }
+
     private static bool IsKeyUsed(IDbTransaction transaction, string key) =>
         transaction.Connection!.ExecuteScalar<bool>(
             "SELECT EXISTS (SELECT 1 FROM order_requests WHERE request_key = @key)", new { key }, transaction);

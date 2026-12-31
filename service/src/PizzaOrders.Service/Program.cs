@@ -28,6 +28,7 @@ builder.Services.AddSingleton<PromoRuleFactory>();
 builder.Services.AddSingleton<OrderDescriber>();
 builder.Services.AddSingleton<QuoteService>();
 builder.Services.AddSingleton<OrderService>();
+builder.Services.AddSingleton<KitchenService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();

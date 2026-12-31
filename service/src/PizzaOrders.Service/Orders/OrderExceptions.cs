@@ -14,3 +14,6 @@ public sealed class PriceChangedException(PriceBreakdown current)
 
 public sealed class RequestKeyReusedException()
     : Exception("This request key was already used for a different request. Send this one with a new key.");
+
+/// <summary>The kitchen asked for a status that can't follow the current one.</summary>
+public sealed class MoveRefusedException(string message) : Exception(message);
