@@ -12,29 +12,34 @@ export interface SavedDraft {
   pending: PendingRequest | null;
 }
 
-const STORAGE_KEY = 'pizza-draft';
-
 /**
  * Keeps the draft and its request key in the browser, so reloading the page in the middle of a submission can't lead to
  * a second order.
  */
 @Injectable({ providedIn: 'root' })
 export class DraftStorage {
-  load(): SavedDraft | null {
+  load(name: string): SavedDraft | null {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as SavedDraft | null;
+      const saved = JSON.parse(localStorage.getItem(name) ?? 'null') as SavedDraft | null;
       return Array.isArray(saved?.draft?.lines) && saved.draft.tip ? saved : null;
     } catch {
       return null; // unreadable or blocked storage is the same as none
     }
   }
 
-  save(saved: SavedDraft): void {
+  save(name: string, saved: SavedDraft): void {
     try {
-      if (saved.draft.lines.length === 0) localStorage.removeItem(STORAGE_KEY);
-      else localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      localStorage.setItem(name, JSON.stringify(saved));
     } catch {
       // The order still works without storage. It just isn't kept through a reload.
+    }
+  }
+
+  remove(name: string): void {
+    try {
+      localStorage.removeItem(name);
+    } catch {
+      // Nothing was saved, so there is nothing to remove.
     }
   }
 }

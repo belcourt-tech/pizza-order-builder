@@ -29,6 +29,39 @@
               }
             </ol>
           }
+          @if (order.status === 'NotStarted') {
+            @if (isConfirming()) {
+              <div role="group" aria-label="Confirm cancelling">
+                <p class="fw-semibold mb-2">Cancel this order? You can't undo this.</p>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-danger" (click)="cancel()">
+                    Yes, cancel it
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    (click)="isConfirming.set(false)"
+                  >
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-success" [routerLink]="['/orders', order.id, 'edit']"
+                  >Change order</a
+                >
+                <button
+                  type="button"
+                  class="btn btn-outline-danger"
+                  [disabled]="store.isCancelling()"
+                  (click)="isConfirming.set(true)"
+                >
+                  {{ store.isCancelling() ? 'Cancelling…' : 'Cancel order' }}
+                </button>
+              </div>
+            }
+          }
           <p class="mb-0 text-break">
             <span class="d-block text-body-secondary small">Order ID</span>
             {{ order.id }}

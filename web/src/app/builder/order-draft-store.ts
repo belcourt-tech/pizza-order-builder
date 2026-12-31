@@ -2,7 +2,7 @@ import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, debounceTime, EMPTY, map, of, switchMap } from 'rxjs';
-import { DraftLine, DraftOrder, Menu, Price, Tip } from '../api/order-types';
+import { DraftLine, DraftOrder, Menu, Order, Price, Tip } from '../api/order-types';
 import { OrderApi } from '../api/order-api';
 import { Problem, readProblem } from '../api/problem';
 import { DraftStorage, PendingRequest } from './draft-storage';
@@ -22,7 +22,7 @@ interface Quote {
 const PAUSE_BEFORE_QUOTE_MS = 250;
 const NO_ANSWER: Problem = {
   code: 'no_answer',
-  detail: "We can't update the total right now. Check your connection.",
+  detail: "We can't reach the restaurant right now. Check your connection.",
 };
 
 /** Holds the order being built. It keeps choices and never works out a price. */
@@ -32,6 +32,13 @@ export class OrderDraftStore {
   private readonly storage = inject(DraftStorage);
   private readonly router = inject(Router);
   private nextId = 1;
+
+  /** Set when changing a placed order, and null when building a new one. */
+  readonly editingId = signal<string | null>(null);
+  private readonly isOpen = signal(false);
+  private readonly storageName = computed(() =>
+    this.editingId() ? `pizza-edit-${this.editingId()}` : 'pizza-draft',
+  );
 
   readonly menu = signal<Menu | null>(null);
   readonly loadError = signal('');
@@ -76,8 +83,7 @@ export class OrderDraftStore {
   private readonly isAnswered = computed(() => this.quote()?.draft === this.draft());
 
   constructor() {
-    this.restore();
-    effect(() => this.storage.save({ draft: this.draft(), pending: this.pending() }));
+    effect(() => this.isOpen() && this.keep(this.draft(), this.pending()));
 
     const request = computed(() => ({ draft: this.draft(), attempt: this.quoteAttempt() }));
     toObservable(request)
@@ -102,18 +108,20 @@ export class OrderDraftStore {
     const request = this.pending() ?? { key: newKey(), expectedTotalCents: total! };
     this.pending.set(request);
     this.isSending.set(true);
-    this.storage.save({ draft, pending: request }); // before sending, so a reload can't lose the key
+    this.keep(draft, request); // before sending, so a reload can't lose the key
 
-    this.api.submit(request.key, draft, request.expectedTotalCents).subscribe({
-      next: (order) => {
-        this.lines.set([]);
-        this.pending.set(null);
-        this.router.navigate(['/orders', order.id]);
-      },
+    const editingId = this.editingId();
+    const answer = editingId
+      ? this.api.saveEdit(editingId, request.key, draft, request.expectedTotalCents)
+      : this.api.submit(request.key, draft, request.expectedTotalCents);
+    answer.subscribe({
+      next: (order) => this.finish(order.id),
       error: (error) => {
         this.isSending.set(false);
         const problem = readProblem(error);
         if (!problem) return; // it may have arrived, so the order stays locked with its key
+
+        if (problem.code === 'order_locked') return this.finish(editingId!, problem.detail);
 
         this.pending.set(null);
         this.refusal.set({ draft, reason: problem.detail });
@@ -122,13 +130,35 @@ export class OrderDraftStore {
     });
   }
 
-  private restore(): void {
-    const saved = this.storage.load();
-    if (!saved) return;
-    this.lines.set(saved.draft.lines.map((line) => ({ ...line, id: this.nextId++ })));
-    this.tip.set(saved.draft.tip);
-    this.promoCode.set(saved.draft.promoCode);
-    this.pending.set(saved.pending);
+  /** Forgets the draft and shows the placed order. */
+  private finish(orderId: string, notice = ''): void {
+    this.isOpen.set(false);
+    this.storage.remove(this.storageName());
+    this.router.navigate(['/orders', orderId], { state: { notice } });
+  }
+
+  /** A new order is kept while it has pizzas. An edit is kept only while its result is unknown. */
+  private keep(draft: DraftOrder, pending: PendingRequest | null): void {
+    const isWorthKeeping = this.editingId() ? !!pending : draft.lines.length > 0;
+    if (isWorthKeeping) this.storage.save(this.storageName(), { draft, pending });
+    else this.storage.remove(this.storageName());
+  }
+
+  private loadOrder(id: string): void {
+    this.api.getOrder(id).subscribe({
+      next: (order) => {
+        if (order.status !== 'NotStarted') return this.finish(id);
+        this.fill(draftOf(order));
+        this.isOpen.set(true);
+      },
+      error: (error) => this.loadError.set((readProblem(error) ?? NO_ANSWER).detail),
+    });
+  }
+
+  private fill(draft: DraftOrder): void {
+    this.lines.set(draft.lines.map((line) => ({ ...line, id: this.nextId++ })));
+    this.tip.set(draft.tip);
+    this.promoCode.set(draft.promoCode);
   }
 
   /** Asks again after a failure, or when the price may have changed. */
@@ -191,7 +221,24 @@ export class OrderDraftStore {
     );
   }
 
-  load(): void {
+  /** Starts with the kept draft, or with a placed order that the customer wants to change. */
+  open(orderId?: string): void {
+    this.editingId.set(orderId ?? null);
+    this.loadMenu();
+
+    const saved = this.storage.load(this.storageName());
+    if (saved && (!orderId || saved.pending)) {
+      this.fill(saved.draft);
+      this.pending.set(saved.pending);
+      this.isOpen.set(true);
+    } else if (orderId) {
+      this.loadOrder(orderId);
+    } else {
+      this.isOpen.set(true);
+    }
+  }
+
+  loadMenu(): void {
     this.loadError.set('');
     this.api.getMenu().subscribe({
       next: (menu) => this.menu.set(menu),
@@ -211,6 +258,23 @@ export class OrderDraftStore {
   removeLine(id: number): void {
     this.lines.update((lines) => lines.filter((line) => line.id !== id));
   }
+}
+
+/** The choices behind a placed order, ready to change. */
+function draftOf({ price, tip }: Order): DraftOrder {
+  const amount = Number(tip.value);
+  return {
+    lines: price.lines.map(({ sizeCode, quantity, toppings }) => ({
+      sizeCode,
+      quantity,
+      toppingCodes: toppings.map((topping) => topping.code),
+    })),
+    tip: {
+      kind: tip.kind,
+      value: amount ? (tip.kind === 'Percent' ? `${amount}` : tip.value) : '',
+    },
+    promoCode: price.promo?.code ?? null,
+  };
 }
 
 /** randomUUID needs HTTPS, and this also has to work on a phone that opens the page by its local network address. */

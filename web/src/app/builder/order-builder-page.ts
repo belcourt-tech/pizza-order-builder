@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, input, OnInit } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CentsPipe } from '../shared/cents.pipe';
 import { LineItemEditor } from './line-item-editor';
 import { OrderDraftStore } from './order-draft-store';
@@ -9,14 +10,24 @@ import { TipSelector } from './tip-selector';
 
 @Component({
   selector: 'app-order-builder-page',
-  imports: [CentsPipe, LineItemEditor, OrderSummary, PromoCodeBox, SendButton, TipSelector],
+  imports: [
+    CentsPipe,
+    LineItemEditor,
+    OrderSummary,
+    PromoCodeBox,
+    RouterLink,
+    SendButton,
+    TipSelector,
+  ],
   providers: [OrderDraftStore],
   templateUrl: './order-builder-page.html',
 })
-export class OrderBuilderPage {
+export class OrderBuilderPage implements OnInit {
+  /** The placed order to change, from the address. Missing for a new order. */
+  readonly id = input<string>();
   protected readonly store = inject(OrderDraftStore);
 
-  constructor() {
-    this.store.load();
+  ngOnInit(): void {
+    this.store.open(this.id());
   }
 }

@@ -1,9 +1,15 @@
-<h1 class="h2 mb-3">Build your order</h1>
+<h1 class="h2 mb-3">{{ id() ? 'Change your order' : 'Build your order' }}</h1>
+@if (id(); as id) {
+  <p>
+    Your original order stands until you save. If the kitchen starts it first, your changes can't be
+    saved. <a [routerLink]="['/orders', id]">Keep the original order</a>
+  </p>
+}
 
 @if (store.loadError(); as message) {
   <div class="alert alert-danger" role="alert">
     {{ message }}
-    <button type="button" class="btn btn-link alert-link p-0" (click)="store.load()">
+    <button type="button" class="btn btn-link alert-link p-0" (click)="store.open(id())">
       Try again
     </button>
   </div>
@@ -12,7 +18,7 @@
 @if (store.pending()) {
   <div class="alert alert-warning" role="alert">
     @if (store.isSending()) {
-      Sending your order. If the connection is weak we keep trying, and you won't get two orders.
+      Sending. If the connection is weak we keep trying, and you won't get two orders.
     } @else {
       We don't know yet if your order arrived, so it's locked for now. When you have a signal, try
       again. It's the same order, so you won't get two.
@@ -94,7 +100,7 @@
             <app-order-summary [price]="store.price()" [isUpdating]="store.isUpdating()" />
             <app-send-button
               class="d-none d-md-block"
-              label="Place order"
+              [label]="id() ? 'Save changes' : 'Place order'"
               [canSubmit]="store.canSubmit()"
               [isSending]="store.isSending()"
               [isWaiting]="!!store.pending()"
@@ -115,7 +121,7 @@
       </div>
       <app-send-button
         class="flex-grow-1"
-        label="Place order"
+        [label]="id() ? 'Save changes' : 'Place order'"
         [canSubmit]="store.canSubmit()"
         [isSending]="store.isSending()"
         [isWaiting]="!!store.pending()"

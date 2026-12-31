@@ -24,6 +24,21 @@ describe('PlacedOrderStore', () => {
     return http.expectOne('/api/orders/order-1');
   }
 
+  it('shows the real status and the reason when a cancel comes too late', () => {
+    store.cancel('order-1');
+    http.expectOne('/api/orders/order-1/cancel').flush(
+      {
+        code: 'order_locked',
+        detail: 'The kitchen has started this order.',
+        order: orderOf({ status: 'Started' }),
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(store.order()?.status).toBe('Started');
+    expect(store.notice()).toBe('The kitchen has started this order.');
+  });
+
   it('keeps checking through a lost connection and stops once delivered', () => {
     store.watch('order-1').subscribe();
 

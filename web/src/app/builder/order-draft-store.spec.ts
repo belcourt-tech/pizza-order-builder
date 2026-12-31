@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { DraftOrder, Price } from '../api/order-types';
-import { orderOf, priceOf } from '../testing';
+import { orderOf, priceOf, testMenu } from '../testing';
 import { DraftStorage } from './draft-storage';
 import { OrderDraftStore } from './order-draft-store';
 
@@ -19,6 +19,8 @@ describe('OrderDraftStore', () => {
     });
     store = TestBed.inject(OrderDraftStore);
     http = TestBed.inject(HttpTestingController);
+    store.open();
+    http.expectOne('/api/menu').flush(testMenu);
   });
 
   afterEach(() => vi.useRealTimers());
@@ -136,9 +138,9 @@ describe('OrderDraftStore', () => {
       sent.flush(orderOf());
 
       expect(sent.request.body.expectedTotalCents).toBe(1278);
-      expect(navigate).toHaveBeenCalledWith(['/orders', 'order-1']);
+      expect(navigate).toHaveBeenCalledWith(['/orders', 'order-1'], { state: { notice: '' } });
       TestBed.tick();
-      expect(TestBed.inject(DraftStorage).load()).toBeNull();
+      expect(TestBed.inject(DraftStorage).load('pizza-draft')).toBeNull();
     });
 
     it('locks the order when no answer comes, and tries again with the same key and body', () => {
@@ -160,6 +162,7 @@ describe('OrderDraftStore', () => {
       const sent = http.expectOne('/api/orders').request;
 
       const reloaded = TestBed.runInInjectionContext(() => new OrderDraftStore());
+      reloaded.open();
 
       expect(reloaded.pending()?.key).toBe(sent.headers.get('Idempotency-Key'));
       expect(reloaded.draft()).toEqual(sent.body.order as DraftOrder);
@@ -178,6 +181,55 @@ describe('OrderDraftStore', () => {
       expect(store.sendProblem()).toBe('The total is now $13.00.');
       nextQuote().flush(priceOf(1300));
       expect(store.canSubmit()).toBe(true);
+    });
+  });
+
+  describe('changing a placed order', () => {
+    const placed = orderOf({
+      price: priceOf(1278, {
+        promo: { code: 'SAVE5', isActive: false, message: null },
+        lines: [
+          {
+            sizeCode: 'LARGE',
+            sizeName: 'Large',
+            quantity: 2,
+            toppings: [{ code: 'ONIONS', name: 'Onions', priceCents: 96 }],
+            unitPriceCents: 1296,
+            totalCents: 2592,
+          },
+        ],
+      }),
+    });
+
+    beforeEach(() => {
+      store.open('order-1');
+      http.expectOne('/api/menu').flush(testMenu);
+      http.expectOne('/api/orders/order-1').flush(placed);
+    });
+
+    it('starts with the choices of the placed order', () => {
+      expect(store.draft()).toEqual({
+        lines: [{ sizeCode: 'LARGE', quantity: 2, toppingCodes: ['ONIONS'] }],
+        tip: { kind: 'Percent', value: '15' },
+        promoCode: 'SAVE5',
+      });
+    });
+
+    it('returns to the original order with the reason when the kitchen started first', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      nextQuote().flush(priceOf(1278));
+
+      store.send();
+      http
+        .expectOne({ method: 'PUT', url: '/api/orders/order-1' })
+        .flush(
+          { code: 'order_locked', detail: 'Your original order stands.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(navigate).toHaveBeenCalledWith(['/orders', 'order-1'], {
+        state: { notice: 'Your original order stands.' },
+      });
     });
   });
 });
