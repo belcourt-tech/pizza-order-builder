@@ -108,6 +108,26 @@ describe('OrderDraftStore', () => {
       expect(store.promoMessage()).toBe('SAVE5 needs more. ILOVEPIZZA is still on your order.');
     });
 
+    it('holds the order back while a code is typed but not applied', () => {
+      store.typedPromo.set('ilovepizza');
+      store.send();
+
+      http.expectNone('/api/orders');
+      expect(store.promoMessage()).toContain("You typed ilovepizza but didn't apply it");
+
+      store.typedPromo.set('');
+      store.send();
+      http.expectOne('/api/orders');
+    });
+
+    it('holds the order back until an applied code is settled', () => {
+      store.applyPromo('ilovepizza');
+      expect(store.canSubmit()).toBe(false);
+
+      http.expectOne('/api/quotes').flush(priceOf(1278, save5(false)));
+      expect(store.canSubmit()).toBe(true);
+    });
+
     it('keeps a code that stops qualifying and says when it is back', () => {
       tryCode('save5', save5(true));
       nextQuote().flush(priceOf(2000, save5(true)));

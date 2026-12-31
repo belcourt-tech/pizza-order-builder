@@ -1,4 +1,4 @@
-import { Component, inject, input, OnInit } from '@angular/core';
+import { Component, inject, input, OnInit, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CentsPipe } from '../shared/cents.pipe';
 import { LineItemEditor } from './line-item-editor';
@@ -27,7 +27,14 @@ export class OrderBuilderPage implements OnInit {
   readonly id = input<string>();
   protected readonly store = inject(OrderDraftStore);
 
+  private readonly promoBox = viewChild(PromoCodeBox);
+
   ngOnInit(): void {
     this.store.open(this.id());
+  }
+
+  protected send(): void {
+    this.store.send();
+    if (this.store.typedPromo().trim()) this.promoBox()?.focus(); // the message there says what to do
   }
 }

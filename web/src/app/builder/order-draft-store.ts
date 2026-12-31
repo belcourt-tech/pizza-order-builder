@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { catchError, debounceTime, EMPTY, map, of, switchMap } from 'rxjs';
+import { catchError, debounceTime, EMPTY, finalize, map, of, switchMap } from 'rxjs';
 import { DraftLine, DraftOrder, Menu, Order, Price, Tip } from '../api/order-types';
 import { OrderApi } from '../api/order-api';
 import { Problem, readProblem } from '../api/problem';
@@ -45,6 +45,9 @@ export class OrderDraftStore {
   readonly lines = signal<EditableLine[]>([]);
   readonly tip = signal<Tip>({ kind: 'Percent', value: '' });
   readonly promoCode = signal<string | null>(null);
+  /** What is in the promo box and not applied yet. */
+  readonly typedPromo = signal('');
+  private readonly isTryingPromo = signal(false);
   readonly promoMessage = signal('');
   readonly promoFailed = signal(false);
   readonly isEmpty = computed(() => this.lines().length === 0);
@@ -76,10 +79,14 @@ export class OrderDraftStore {
   /** The last price that arrived. It can be out of date while a newer one is on its way. */
   readonly price = signal<Price | null>(null);
   readonly problem = computed(() => (this.isAnswered() ? this.quote()?.problem : undefined));
-  readonly isUpdating = computed(() => !this.isEmpty() && !this.isAnswered());
+  readonly isUpdating = computed(
+    () => !this.isEmpty() && (this.isTryingPromo() || !this.isAnswered()),
+  );
 
   /** True only when the total on screen is the price of the order on screen. */
-  readonly canSubmit = computed(() => this.isAnswered() && !!this.quote()?.price);
+  readonly canSubmit = computed(
+    () => !this.isTryingPromo() && this.isAnswered() && !!this.quote()?.price,
+  );
   private readonly isAnswered = computed(() => this.quote()?.draft === this.draft());
 
   constructor() {
@@ -103,6 +110,15 @@ export class OrderDraftStore {
   send(): void {
     const total = this.price()?.totalCents;
     if (this.isSending() || (!this.pending() && !(this.canSubmit() && total !== undefined))) return;
+
+    const typed = this.typedPromo().trim();
+    if (typed && !this.pending()) {
+      this.showPromoMessage(
+        `You typed ${typed} but didn't apply it. Select Apply, or clear the box to order without it.`,
+        true,
+      );
+      return;
+    }
 
     const draft = this.draft();
     const request = this.pending() ?? { key: newKey(), expectedTotalCents: total! };
@@ -173,22 +189,28 @@ export class OrderDraftStore {
    */
   applyPromo(entered: string): void {
     const code = entered.trim();
+    this.typedPromo.set('');
     if (!code) return;
 
-    this.api.quote({ ...this.draft(), promoCode: code }).subscribe({
-      next: ({ promo }) => {
-        if (!promo?.isActive) return this.refusePromo(promo?.message ?? '');
+    this.isTryingPromo.set(true); // the order can't be sent until the code is settled
 
-        const replaced = this.promoCode();
-        this.promoCode.set(promo.code);
-        this.showPromoMessage(
-          replaced && replaced !== promo.code
-            ? `${promo.code} replaced ${replaced}. You can use one code per order.`
-            : '',
-        );
-      },
-      error: (error) => this.refusePromo((readProblem(error) ?? NO_ANSWER).detail),
-    });
+    this.api
+      .quote({ ...this.draft(), promoCode: code })
+      .pipe(finalize(() => this.isTryingPromo.set(false)))
+      .subscribe({
+        next: ({ promo }) => {
+          if (!promo?.isActive) return this.refusePromo(promo?.message ?? '');
+
+          const replaced = this.promoCode();
+          this.promoCode.set(promo.code);
+          this.showPromoMessage(
+            replaced && replaced !== promo.code
+              ? `${promo.code} replaced ${replaced}. You can use one code per order.`
+              : '',
+          );
+        },
+        error: (error) => this.refusePromo((readProblem(error) ?? NO_ANSWER).detail),
+      });
   }
 
   removePromo(): void {

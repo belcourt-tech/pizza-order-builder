@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, ElementRef, input, model, output, viewChild } from '@angular/core';
 import { Promo } from '../api/order-types';
 
 @Component({
@@ -20,17 +20,16 @@ import { Promo } from '../api/order-types';
         </div>
       }
     }
-    <form
-      class="input-group"
-      (submit)="$event.preventDefault(); codeEntered.emit(code.value); code.value = ''"
-    >
+    <form class="input-group" (submit)="$event.preventDefault(); codeEntered.emit(typed())">
       <input
-        #code
+        #box
         class="form-control"
         aria-label="Promo code"
         autocapitalize="characters"
         autocomplete="off"
         maxlength="40"
+        [value]="typed()"
+        (input)="typed.set(box.value)"
         [placeholder]="promo() ? 'Use a different code' : 'Enter a code'"
       />
       <button class="btn btn-outline-success">Apply</button>
@@ -50,6 +49,14 @@ export class PromoCodeBox {
   readonly promo = input.required<Promo | null>();
   readonly message = input('');
   readonly isError = input(false);
+  /** What is in the box. It isn't part of the order until it is applied. */
+  readonly typed = model('');
   readonly codeEntered = output<string>();
   readonly codeRemoved = output<void>();
+  private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
+
+  focus(): void {
+    this.box().nativeElement.focus({ preventScroll: true });
+    this.box().nativeElement.scrollIntoView({ block: 'center' });
+  }
 }
