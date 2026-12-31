@@ -27,6 +27,8 @@ builder.Services.AddSingleton<PriceCalculator>();
 builder.Services.AddSingleton<PromoRuleFactory>();
 builder.Services.AddSingleton<OrderDescriber>();
 builder.Services.AddSingleton<QuoteService>();
+builder.Services.AddSingleton<OrderService>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 app.Services.GetRequiredService<Database>().Initialize();

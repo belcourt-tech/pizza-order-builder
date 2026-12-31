@@ -1,11 +1,12 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using PizzaOrders.Orders;
 using PizzaOrders.Pricing;
 
 namespace PizzaOrders.Api;
 
 /// <summary>Turns expected refusals into problem responses whose detail can be shown to the customer.</summary>
-public sealed class CustomerErrorHandler : IExceptionHandler
+public sealed class CustomerErrorHandler(OrderDescriber describer) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellation)
     {
@@ -18,9 +19,13 @@ public sealed class CustomerErrorHandler : IExceptionHandler
         return true;
     }
 
-    private static ProblemDetails? ToProblem(Exception exception) => exception switch
+    private ProblemDetails? ToProblem(Exception exception) => exception switch
     {
         InvalidOrderException invalid => Problem(400, "invalid_order", invalid.Message, ("part", invalid.Part.ToString())),
+        OrderNotFoundException => Problem(404, "order_not_found", exception.Message),
+        PriceChangedException changed => Problem(
+            409, "price_changed", changed.Message, ("price", PriceResponse.From(changed.Current, describer))),
+        RequestKeyReusedException => Problem(409, "key_reused", exception.Message),
         _ => null,
     };
 
