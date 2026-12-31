@@ -143,6 +143,8 @@ Run it twice and the same order ID comes back. A tip can also be `{ "kind": "Dol
 
 ## Design
 
+The [full design](docs/design.md) has diagrams of the architecture, order lifecycle, database and classes. There are also [screen designs](docs/screens.md) and a [decision log](docs/decisions.md).
+
 ### Money and where pricing runs
 
 All pricing runs in the service. The page sends choices, never prices, and shows what comes back. If the page also did the math, two copies of the rules would have to agree, and a customer with an old copy of the page open would see the wrong total.
@@ -196,7 +198,7 @@ SQLite allows one writer at a time, so exactly one of them changes a row. The ot
 
 ## How AI was used
 
-I used Claude throughout. We talked through the brief and the pricing rules first, and it then wrote the design document with diagrams, which I reviewed, changed and approved before any code was written. Claude wrote the code, the tests and the first draft of this README, and ran the checks.
+I used Claude throughout. We talked through the brief and the pricing rules first, and it then wrote the [design](docs/design.md) with diagrams, which I reviewed, changed and approved before any code was written. Claude wrote the code, the tests and the first draft of this README, and ran the checks.
 
 **Rejected or fixed**
 
