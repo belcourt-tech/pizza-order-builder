@@ -206,4 +206,6 @@ I used Claude throughout. We talked through the brief and the pricing rules firs
 
 **Verified personally**
 
-> **TODO (Josh): replace this before submitting.** Name one behavior you checked yourself and how, for example by placing an order with the network turned off and trying again.
+For testing, I ran through different combinations of orders and tried all the buttons and options available.
+
+> **TODO (Josh): replace this before submitting.** Name one specific behavior you checked yourself, and how.
