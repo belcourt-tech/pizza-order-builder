@@ -8,14 +8,25 @@ public sealed class PriceCalculator
     public const int MaxQuantity = 100;
     public const int MaxLines = 50;
 
-    public PriceBreakdown Calculate(OrderDraft draft, Menu menu)
+    public PriceBreakdown Calculate(OrderDraft draft, Menu menu, IPromoRule promoRule)
     {
         if (draft.Lines.Count == 0)
             throw new InvalidOrderException("Add at least one pizza to your order.");
         if (draft.Lines.Count > MaxLines)
             throw new InvalidOrderException($"An order can have up to {MaxLines} different pizzas.");
 
-        return new PriceBreakdown([.. draft.Lines.Select(line => PriceLine(line, menu))]);
+        var lines = draft.Lines.Select(line => PriceLine(line, menu)).ToList();
+        var subtotal = lines.Aggregate(Money.Zero, (sum, line) => sum + line.Total);
+        var promo = promoRule.Evaluate(subtotal);
+        var discounted = subtotal - promo.Discount;
+
+        return new PriceBreakdown(
+            lines,
+            subtotal,
+            promo,
+            menu.TaxRate,
+            Tax: discounted.PercentHalfUp(menu.TaxRate),
+            Tip: draft.Tip.AmountOn(discounted));
     }
 
     private static PricedLine PriceLine(DraftLine line, Menu menu)

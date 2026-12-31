@@ -6,7 +6,7 @@ namespace PizzaOrders.Tests.Pricing;
 public class PizzaPriceTests
 {
     private static PriceBreakdown Price(params DraftLine[] lines) =>
-        new PriceCalculator().Calculate(new OrderDraft(lines), Standard);
+        new PriceCalculator().Calculate(new OrderDraft(lines, Tip.None), Standard, new NoPromo());
 
     [Theory]
     [InlineData("SMALL", 500, 40, 55)]
