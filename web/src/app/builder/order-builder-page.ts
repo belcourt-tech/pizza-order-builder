@@ -4,11 +4,12 @@ import { LineItemEditor } from './line-item-editor';
 import { OrderDraftStore } from './order-draft-store';
 import { OrderSummary } from './order-summary';
 import { PromoCodeBox } from './promo-code-box';
+import { SendButton } from './send-button';
 import { TipSelector } from './tip-selector';
 
 @Component({
   selector: 'app-order-builder-page',
-  imports: [CentsPipe, LineItemEditor, OrderSummary, PromoCodeBox, TipSelector],
+  imports: [CentsPipe, LineItemEditor, OrderSummary, PromoCodeBox, SendButton, TipSelector],
   providers: [OrderDraftStore],
   templateUrl: './order-builder-page.html',
 })

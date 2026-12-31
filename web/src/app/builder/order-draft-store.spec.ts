@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Price } from '../api/order-types';
-import { priceOf } from '../testing';
+import { Router } from '@angular/router';
+import { DraftOrder, Price } from '../api/order-types';
+import { orderOf, priceOf } from '../testing';
+import { DraftStorage } from './draft-storage';
 import { OrderDraftStore } from './order-draft-store';
 
 describe('OrderDraftStore', () => {
@@ -11,6 +13,7 @@ describe('OrderDraftStore', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [OrderDraftStore, provideHttpClient(), provideHttpClientTesting()],
     });
@@ -114,6 +117,67 @@ describe('OrderDraftStore', () => {
       store.addLine('SMALL');
       nextQuote().flush(priceOf(2000, save5(true)));
       expect(store.promoMessage()).toBe('SAVE5 is back on your order.');
+    });
+  });
+
+  describe('sending', () => {
+    const lost = () => new ProgressEvent('error');
+
+    beforeEach(() => {
+      store.addLine('LARGE');
+      nextQuote().flush(priceOf(1278));
+    });
+
+    it('sends the total that was on screen and opens the placed order', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      store.send();
+      const sent = http.expectOne('/api/orders');
+      sent.flush(orderOf());
+
+      expect(sent.request.body.expectedTotalCents).toBe(1278);
+      expect(navigate).toHaveBeenCalledWith(['/orders', 'order-1']);
+      TestBed.tick();
+      expect(TestBed.inject(DraftStorage).load()).toBeNull();
+    });
+
+    it('locks the order when no answer comes, and tries again with the same key and body', () => {
+      store.send();
+      const first = http.expectOne('/api/orders');
+      first.error(lost());
+      expect(store.pending()).not.toBeNull();
+
+      store.send();
+      const second = http.expectOne('/api/orders');
+      expect(second.request.headers.get('Idempotency-Key')).toBe(
+        first.request.headers.get('Idempotency-Key'),
+      );
+      expect(second.request.body).toEqual(first.request.body);
+    });
+
+    it('keeps the key through a reload', () => {
+      store.send();
+      const sent = http.expectOne('/api/orders').request;
+
+      const reloaded = TestBed.runInInjectionContext(() => new OrderDraftStore());
+
+      expect(reloaded.pending()?.key).toBe(sent.headers.get('Idempotency-Key'));
+      expect(reloaded.draft()).toEqual(sent.body.order as DraftOrder);
+    });
+
+    it('unlocks the order and asks for a new price when the total has changed', () => {
+      store.send();
+      http
+        .expectOne('/api/orders')
+        .flush(
+          { code: 'price_changed', detail: 'The total is now $13.00.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(store.pending()).toBeNull();
+      expect(store.sendProblem()).toBe('The total is now $13.00.');
+      nextQuote().flush(priceOf(1300));
+      expect(store.canSubmit()).toBe(true);
     });
   });
 });

@@ -1,9 +1,11 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { catchError, debounceTime, EMPTY, map, of, switchMap } from 'rxjs';
 import { DraftLine, DraftOrder, Menu, Price, Tip } from '../api/order-types';
 import { OrderApi } from '../api/order-api';
 import { Problem, readProblem } from '../api/problem';
+import { DraftStorage, PendingRequest } from './draft-storage';
 
 /** A line has an id only so that the page can tell two equal pizzas apart. */
 export interface EditableLine extends DraftLine {
@@ -27,6 +29,8 @@ const NO_ANSWER: Problem = {
 @Injectable()
 export class OrderDraftStore {
   private readonly api = inject(OrderApi);
+  private readonly storage = inject(DraftStorage);
+  private readonly router = inject(Router);
   private nextId = 1;
 
   readonly menu = signal<Menu | null>(null);
@@ -52,6 +56,16 @@ export class OrderDraftStore {
   private readonly quote = signal<Quote | null>(null);
   private readonly quoteAttempt = signal(0);
 
+  /** Set from the moment the order is sent until the service gives a clear answer. The order is locked meanwhile. */
+  readonly pending = signal<PendingRequest | null>(null);
+  readonly isSending = signal(false);
+  private readonly refusal = signal<{ draft: DraftOrder; reason: string } | null>(null);
+
+  /** Why the last attempt was refused, until the order changes. */
+  readonly sendProblem = computed(() =>
+    this.refusal()?.draft === this.draft() ? this.refusal()!.reason : '',
+  );
+
   /** The last price that arrived. It can be out of date while a newer one is on its way. */
   readonly price = signal<Price | null>(null);
   readonly problem = computed(() => (this.isAnswered() ? this.quote()?.problem : undefined));
@@ -62,6 +76,9 @@ export class OrderDraftStore {
   private readonly isAnswered = computed(() => this.quote()?.draft === this.draft());
 
   constructor() {
+    this.restore();
+    effect(() => this.storage.save({ draft: this.draft(), pending: this.pending() }));
+
     const request = computed(() => ({ draft: this.draft(), attempt: this.quoteAttempt() }));
     toObservable(request)
       .pipe(
@@ -74,6 +91,44 @@ export class OrderDraftStore {
         this.quote.set(quote);
         if (quote.price) this.showPrice(quote.price);
       });
+  }
+
+  /** Sends the order, or sends the same request again when the last attempt got no answer. */
+  send(): void {
+    const total = this.price()?.totalCents;
+    if (this.isSending() || (!this.pending() && !(this.canSubmit() && total !== undefined))) return;
+
+    const draft = this.draft();
+    const request = this.pending() ?? { key: newKey(), expectedTotalCents: total! };
+    this.pending.set(request);
+    this.isSending.set(true);
+    this.storage.save({ draft, pending: request }); // before sending, so a reload can't lose the key
+
+    this.api.submit(request.key, draft, request.expectedTotalCents).subscribe({
+      next: (order) => {
+        this.lines.set([]);
+        this.pending.set(null);
+        this.router.navigate(['/orders', order.id]);
+      },
+      error: (error) => {
+        this.isSending.set(false);
+        const problem = readProblem(error);
+        if (!problem) return; // it may have arrived, so the order stays locked with its key
+
+        this.pending.set(null);
+        this.refusal.set({ draft, reason: problem.detail });
+        if (problem.code === 'price_changed') this.refreshQuote();
+      },
+    });
+  }
+
+  private restore(): void {
+    const saved = this.storage.load();
+    if (!saved) return;
+    this.lines.set(saved.draft.lines.map((line) => ({ ...line, id: this.nextId++ })));
+    this.tip.set(saved.draft.tip);
+    this.promoCode.set(saved.draft.promoCode);
+    this.pending.set(saved.pending);
   }
 
   /** Asks again after a failure, or when the price may have changed. */
@@ -156,4 +211,10 @@ export class OrderDraftStore {
   removeLine(id: number): void {
     this.lines.update((lines) => lines.filter((line) => line.id !== id));
   }
+}
+
+/** randomUUID needs HTTPS, and this also has to work on a phone that opens the page by its local network address. */
+function newKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

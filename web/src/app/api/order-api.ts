@@ -17,6 +17,15 @@ export class OrderApi {
     return this.http.post<Price>('/api/quotes', draft);
   }
 
+  /** Places the order. Sending the same key again returns the same order. */
+  submit(key: string, order: DraftOrder, expectedTotalCents: number): Observable<Order> {
+    return this.http.post<Order>(
+      '/api/orders',
+      { order, expectedTotalCents },
+      { headers: { 'Idempotency-Key': key } },
+    );
+  }
+
   getOrder(id: string): Observable<Order> {
     return this.http.get<Order>(`/api/orders/${encodeURIComponent(id)}`);
   }

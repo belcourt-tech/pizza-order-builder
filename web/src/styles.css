@@ -11,3 +11,8 @@
     top: 1rem;
   }
 }
+
+/* Room to scroll the page clear of the bar that is fixed to the bottom on phones. */
+.phone-bar-space {
+  height: 5.5rem;
+}
