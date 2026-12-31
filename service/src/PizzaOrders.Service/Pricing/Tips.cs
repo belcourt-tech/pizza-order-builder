@@ -61,17 +61,17 @@ public static class Tip
 
         const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
         if (!decimal.TryParse(text, style, CultureInfo.InvariantCulture, out var number))
-            throw new InvalidOrderException(kind == TipKind.Percent
+            throw new InvalidOrderException(OrderPart.Tip, kind == TipKind.Percent
                 ? "Enter the tip as a number, such as 15 or 12.5."
                 : "Enter the tip in dollars and cents, such as 4 or 4.50.");
         if (number < 0)
-            throw new InvalidOrderException("A tip can't be less than zero.");
+            throw new InvalidOrderException(OrderPart.Tip, "A tip can't be less than zero.");
         if (number > (kind == TipKind.Percent ? MaxPercent : MaxDollars))
-            throw new InvalidOrderException(kind == TipKind.Percent
+            throw new InvalidOrderException(OrderPart.Tip, kind == TipKind.Percent
                 ? $"A tip can be up to {MaxPercent}% of the order."
                 : $"A tip can be up to ${MaxDollars}.");
         if (decimal.Round(number, 2) != number)
-            throw new InvalidOrderException("Enter the tip with no more than two decimal places.");
+            throw new InvalidOrderException(OrderPart.Tip, "Enter the tip with no more than two decimal places.");
 
         return From(kind, (long)(number * 100));
     }

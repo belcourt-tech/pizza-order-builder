@@ -1,0 +1,35 @@
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using PizzaOrders.Pricing;
+
+namespace PizzaOrders.Api;
+
+/// <summary>Turns expected refusals into problem responses whose detail can be shown to the customer.</summary>
+public sealed class CustomerErrorHandler : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellation)
+    {
+        if (ToProblem(exception) is not { } problem)
+            return false;
+
+        context.Response.StatusCode = problem.Status!.Value;
+        await context.Response.WriteAsJsonAsync(
+            problem, options: null, contentType: "application/problem+json", cancellation);
+        return true;
+    }
+
+    private static ProblemDetails? ToProblem(Exception exception) => exception switch
+    {
+        InvalidOrderException invalid => Problem(400, "invalid_order", invalid.Message, ("part", invalid.Part.ToString())),
+        _ => null,
+    };
+
+    public static ProblemDetails Problem(
+        int status, string code, string message, params (string Name, object? Value)[] extras)
+    {
+        var problem = new ProblemDetails { Status = status, Detail = message, Extensions = { ["code"] = code } };
+        foreach (var (name, value) in extras)
+            problem.Extensions[name] = value;
+        return problem;
+    }
+}
