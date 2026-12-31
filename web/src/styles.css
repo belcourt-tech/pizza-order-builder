@@ -3,3 +3,11 @@
 .quantity {
   width: 9rem;
 }
+
+/* From Bootstrap's lg width, the summary stays in view while the pizzas scroll. */
+@media (min-width: 992px) {
+  .summary {
+    position: sticky;
+    top: 1rem;
+  }
+}

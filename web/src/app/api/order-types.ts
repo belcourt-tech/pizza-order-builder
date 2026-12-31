@@ -28,3 +28,35 @@ export interface DraftLine {
   quantity: number;
   toppingCodes: string[];
 }
+
+export interface DraftOrder {
+  lines: DraftLine[];
+}
+
+export interface Price {
+  lines: PricedLine[];
+  subtotalCents: number;
+  promo: Promo | null;
+  discountCents: number;
+  taxRatePercent: number;
+  taxCents: number;
+  tipCents: number;
+  totalCents: number;
+  description: string;
+}
+
+export interface PricedLine {
+  sizeCode: string;
+  sizeName: string;
+  quantity: number;
+  toppings: { code: string; name: string; priceCents: number }[];
+  unitPriceCents: number;
+  totalCents: number;
+}
+
+/** An inactive promo stays on the order. Its message says what the order needs. */
+export interface Promo {
+  code: string;
+  isActive: boolean;
+  message: string | null;
+}

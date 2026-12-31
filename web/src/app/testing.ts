@@ -1,4 +1,4 @@
-import { Menu } from './api/order-types';
+import { Menu, Price } from './api/order-types';
 
 /** A short menu for component tests. */
 export const testMenu: Menu = {
@@ -17,3 +17,19 @@ export const testMenu: Menu = {
     },
   ],
 };
+
+/** A price with a total and nothing else worth checking. */
+export function priceOf(totalCents: number, changes: Partial<Price> = {}): Price {
+  return {
+    lines: [],
+    subtotalCents: totalCents,
+    promo: null,
+    discountCents: 0,
+    taxRatePercent: 6.5,
+    taxCents: 0,
+    tipCents: 0,
+    totalCents,
+    description: '',
+    ...changes,
+  };
+}
