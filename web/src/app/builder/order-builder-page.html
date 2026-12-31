@@ -1,0 +1,42 @@
+<h1 class="h2 mb-3">Build your order</h1>
+
+@if (store.loadError(); as message) {
+  <div class="alert alert-danger" role="alert">
+    {{ message }}
+    <button type="button" class="btn btn-link alert-link p-0" (click)="store.load()">
+      Try again
+    </button>
+  </div>
+}
+
+@if (store.menu(); as menu) {
+  <section class="d-flex flex-column gap-3" aria-label="Pizzas">
+    @for (line of store.lines(); track line.id) {
+      <app-line-item-editor
+        [line]="line"
+        [menu]="menu"
+        [position]="$index + 1"
+        (lineChanged)="store.updateLine($event)"
+        (removed)="store.removeLine(line.id)"
+      />
+    }
+
+    <div>
+      <h2 class="h5">{{ store.isEmpty() ? 'Pick a size to start' : 'Add another pizza' }}</h2>
+      <div class="row row-cols-3 g-2">
+        @for (size of menu.sizes; track size.code) {
+          <div class="col">
+            <button
+              type="button"
+              class="btn btn-success w-100 py-2"
+              (click)="store.addLine(size.code)"
+            >
+              <span class="d-block fw-semibold">+ {{ size.name }}</span>
+              {{ size.priceCents | cents }}
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+}

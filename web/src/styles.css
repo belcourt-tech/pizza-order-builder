@@ -1,1 +1,5 @@
 /* Bootstrap provides the styles. Add only what it has no class for. */
+
+.quantity {
+  width: 9rem;
+}
