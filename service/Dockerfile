@@ -5,6 +5,12 @@ RUN dotnet restore src/PizzaOrders.Service
 COPY src/ src/
 RUN dotnet publish src/PizzaOrders.Service --no-restore -o /app
 
+FROM build AS test
+COPY PizzaOrders.slnx .
+COPY tests/ tests/
+RUN dotnet restore
+CMD ["dotnet", "test"]
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .

@@ -1,0 +1,13 @@
+# Runs the tests without installing .NET or Node.
+name: pizza-order-builder-tests
+
+services:
+  service-tests:
+    build:
+      context: service
+      target: test
+
+  web-tests:
+    build:
+      context: web
+      target: test

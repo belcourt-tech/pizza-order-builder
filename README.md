@@ -35,6 +35,15 @@ curl -X POST http://localhost:5080/api/kitchen/orders/ORDER_ID/status \
 
 ## Test it
 
+With Docker:
+
+```sh
+docker compose -f compose.test.yaml run --build --rm service-tests
+docker compose -f compose.test.yaml run --build --rm web-tests
+```
+
+Without Docker:
+
 ```sh
 dotnet test service
 npm ci --prefix web && npm test --prefix web -- --watch=false
