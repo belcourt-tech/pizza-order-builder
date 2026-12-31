@@ -1,0 +1,17 @@
+services:
+  service:
+    build: service
+    ports:
+      - "5080:5080"
+    volumes:
+      - orders:/data
+
+  web:
+    build: web
+    ports:
+      - "4200:80"
+    depends_on:
+      - service
+
+volumes:
+  orders:
