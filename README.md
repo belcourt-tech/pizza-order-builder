@@ -138,6 +138,7 @@ Run it twice and the same order ID comes back. A tip can also be `{ "kind": "Dol
 - Cancelled is a fifth status, because the brief allows cancelling but doesn't name a status for it. It is final.
 - An edited order is priced with today's menu. An order that isn't edited keeps the prices and tax rate it was charged.
 - The kitchen can start an order while the customer is editing it. The edit is then refused, and the original order stands.
+- If the same order is edited in two tabs or on two devices, the last save wins and replaces the earlier one without a warning. A version number on the order would let the service refuse the older edit.
 - Customers pay when they get their order, outside this system.
 - The random order ID is the only thing protecting an order, and the kitchen endpoint is open, because authentication is out of scope.
 
@@ -157,9 +158,13 @@ Amounts are whole cents in a `Money` type and rates are basis points, so there i
 
 A size, topping, category or promo of an existing kind is a new row in the database. The calculator reads prices and rates from the menu and knows no names.
 
-A promo with its own conditions is a new class behind `IPromoRule`, with a kind and a line in `PromoRuleFactory`. The calculator doesn't change. Today a rule sees only the subtotal, so "weekdays only" can take a clock in its constructor, while "free topping on large pizzas" would first need `Evaluate` to receive the lines.
+A new kind of promo needs code: a class behind `IPromoRule`, a value in `PromoRuleKind` and a line in `PromoRuleFactory`. The calculator doesn't change. What else it needs depends on the promo:
 
-Promos can't conflict today, because an order has room for one code. Allowing two would need a table of codes for each order and one place that decides which combinations are allowed and in what order they apply.
+- **"Weekdays only"** needs a clock, which the rule can take in its constructor.
+- **A new setting,** such as a maximum discount, needs a column in `promotions`, and the menu repository has to read it. The tables are created on first start with no migration tool, so an existing database would need that column added by hand.
+- **"Free topping on large pizzas"** depends on the pizzas. Today a rule sees only the subtotal, so `Evaluate` would first need to receive the lines.
+
+Promos can't conflict today, because an order has room for one code and a new one replaces the old. Allowing two would need a table of codes for each order, and one place that decides which codes can be combined and in what order they apply. That order matters: on a $30.00 order, 10% off and then $5 off takes $8.00, while $5 off and then 10% off takes $7.50.
 
 ### An order's life
 
