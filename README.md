@@ -209,3 +209,5 @@ I used Claude throughout. We talked through the brief and the pricing rules firs
 **Verified personally**
 
 For testing, I ran through different combinations of orders and tried all the buttons and options available. I also verified, by hand in the running app, the scenario where someone submits an order, edits it, then saves the changes. These manual tests passed.
+
+In one of those checks, I placed an order for $25.59: 2 medium pizzas with sausage, bacon and pineapple, and 1 small pizza with pepperoni, sausage and green peppers, using ILOVEPIZZA and a 10% tip. I then added artichoke hearts to both kinds of pizza and sun-dried tomatoes to the small one, and saved. The order page showed the new toppings, the discount and tip still applied, and a new total of $28.35.
