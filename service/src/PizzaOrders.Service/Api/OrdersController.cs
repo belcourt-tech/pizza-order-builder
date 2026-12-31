@@ -21,6 +21,13 @@ public sealed class OrdersController(OrderService orders, OrderDescriber describ
         OrderResponse.From(
             orders.Submit(key, request.Order.ToDraft(), new Money(request.ExpectedTotalCents)), describer);
 
+    /// <summary>Saves changes to an order that the kitchen hasn't started.</summary>
+    [HttpPut("{id:guid}")]
+    public OrderResponse SaveEdit(
+        Guid id, [FromHeader(Name = KeyHeader), Required, StringLength(100)] string key, SaveOrderRequest request) =>
+        OrderResponse.From(
+            orders.SaveEdit(id, key, request.Order.ToDraft(), new Money(request.ExpectedTotalCents)), describer);
+
     [HttpPost("{id:guid}/cancel")]
     public OrderResponse Cancel(Guid id) => OrderResponse.From(orders.Cancel(id), describer);
 }

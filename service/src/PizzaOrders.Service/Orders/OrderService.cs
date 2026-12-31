@@ -25,6 +25,38 @@ public sealed class OrderService(IOrderRepository orders, QuoteService quotes, T
         return orders.Add(order, request) ? order : FindEarlierResult(request)!;
     }
 
+    /// <summary>
+    /// Replaces an order that the kitchen hasn't started, at today's menu prices. If the kitchen starts it first,
+    /// the original order stands.
+    /// </summary>
+    public Order SaveEdit(Guid id, string key, OrderDraft draft, Money expectedTotal)
+    {
+        var request = new OrderRequest(key, id, OrderRequestKind.Edit, RequestFingerprint.Of(draft, expectedTotal));
+        if (FindEarlierResult(request) is { } earlier)
+            return earlier;
+
+        var original = Get(id);
+        if (original.Status != OrderStatus.NotStarted)
+            throw EditTooLate(original);
+
+        var edited = original with
+        {
+            Price = PriceAsAgreed(draft, expectedTotal),
+            Tip = draft.Tip,
+            UpdatedAt = clock.GetUtcNow(),
+        };
+        return orders.TrySaveEdit(edited, request) switch
+        {
+            EditResult.Saved => edited,
+            EditResult.KeyAlreadyUsed => FindEarlierResult(request)!,
+            _ => throw EditTooLate(Get(id)),
+        };
+    }
+
+    private static OrderLockedException EditTooLate(Order order) => new(order, order.Status == OrderStatus.Cancelled
+        ? "This order was cancelled, so it can't be changed."
+        : "The kitchen started this order before your changes were saved, so your original order stands.");
+
     /// <summary>Cancels an order that the kitchen hasn't started. Cancelling it again is not an error.</summary>
     public Order Cancel(Guid id)
     {
@@ -41,7 +73,10 @@ public sealed class OrderService(IOrderRepository orders, QuoteService quotes, T
         if (orders.FindRequest(request.Key) is not { } earlier)
             return null;
 
-        return earlier.Kind == request.Kind && earlier.BodyHash == request.BodyHash
+        var isRetry = earlier.Kind == request.Kind
+            && earlier.BodyHash == request.BodyHash
+            && (request.Kind == OrderRequestKind.Submit || earlier.OrderId == request.OrderId);
+        return isRetry
             ? Get(earlier.OrderId)
             : throw new RequestKeyReusedException();
     }

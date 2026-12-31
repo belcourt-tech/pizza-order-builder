@@ -16,6 +16,9 @@ internal sealed class OrderClient(HttpClient http)
 
     public Task<Reply> Get(string id) => Send(HttpMethod.Get, $"/api/orders/{id}");
 
+    public Task<Reply> SaveEdit(string id, string key, object draft, long expectedTotalCents) =>
+        Send(HttpMethod.Put, $"/api/orders/{id}", key, new { order = draft, expectedTotalCents });
+
     public Task<Reply> Cancel(string id) => Send(HttpMethod.Post, $"/api/orders/{id}/cancel");
 
     public Task<Reply> KitchenMove(string id, string status) =>

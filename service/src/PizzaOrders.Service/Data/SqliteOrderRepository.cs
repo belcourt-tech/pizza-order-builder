@@ -103,6 +103,34 @@ public sealed class SqliteOrderRepository(Database database) : IOrderRepository
         return true;
     }
 
+    public EditResult TrySaveEdit(Order order, OrderRequest request)
+    {
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction(); // takes SQLite's single write lock
+
+        if (IsKeyUsed(transaction, request.Key))
+            return EditResult.KeyAlreadyUsed;
+
+        var changed = connection.Execute(
+            """
+            UPDATE orders
+            SET    promo_code = @PromoCode, tip_kind = @TipKind, tip_value = @TipValue,
+                   subtotal_cents = @Subtotal, discount_cents = @Discount, tax_rate_bps = @TaxRate,
+                   tax_cents = @Tax, tip_cents = @Tip, total_cents = @Total, updated_at = @UpdatedAt
+            WHERE  id = @Id AND status = 'NotStarted'
+            """,
+            Columns(order), transaction);
+        if (changed == 0)
+            return EditResult.NoLongerNotStarted;
+
+        connection.Execute("DELETE FROM order_lines WHERE order_id = @id", new { id = Key(order.Id) }, transaction);
+        InsertLines(transaction, order);
+        InsertRequest(transaction, request, order.UpdatedAt);
+
+        transaction.Commit();
+        return EditResult.Saved;
+    }
+
     public bool TryMove(Guid id, OrderStatus from, OrderStatus to, DateTimeOffset now)
     {
         using var connection = database.Open();
