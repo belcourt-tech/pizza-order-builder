@@ -48,5 +48,29 @@ public sealed class LifecycleTests : IDisposable
         Assert.Equal(message, reply.Message);
     }
 
+    [Fact]
+    public async Task An_order_can_be_cancelled_before_the_kitchen_starts_and_stays_cancelled()
+    {
+        var id = await _orders.SubmitExample();
+
+        Assert.Equal("Cancelled", StatusOf(await _orders.Cancel(id)));
+        Assert.Equal(HttpStatusCode.OK, (await _orders.Cancel(id)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await _orders.KitchenMove(id, "Started")).Status);
+        Assert.Equal("Cancelled", StatusOf(await _orders.Get(id)));
+    }
+
+    [Fact]
+    public async Task An_order_cannot_be_cancelled_after_the_kitchen_starts()
+    {
+        var id = await _orders.SubmitExample();
+        await _orders.KitchenMove(id, "Started");
+
+        var reply = await _orders.Cancel(id);
+
+        Assert.Equal(HttpStatusCode.Conflict, reply.Status);
+        Assert.Equal("order_locked", reply.Code);
+        Assert.Equal("Started", reply.Body.GetProperty("order").GetProperty("status").GetString());
+    }
+
     private static string? StatusOf(Reply reply) => reply.Body.GetProperty("status").GetString();
 }

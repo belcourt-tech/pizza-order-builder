@@ -26,6 +26,8 @@ public sealed class CustomerErrorHandler(OrderDescriber describer) : IExceptionH
         PriceChangedException changed => Problem(
             409, "price_changed", changed.Message, ("price", PriceResponse.From(changed.Current, describer))),
         RequestKeyReusedException => Problem(409, "key_reused", exception.Message),
+        OrderLockedException locked => Problem(
+            409, "order_locked", locked.Message, ("order", OrderResponse.From(locked.Order, describer))),
         MoveRefusedException => Problem(409, "move_refused", exception.Message),
         _ => null,
     };

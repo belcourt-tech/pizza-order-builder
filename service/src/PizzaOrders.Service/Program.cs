@@ -8,10 +8,12 @@ using PizzaOrders.Pricing;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Statuses and kinds travel as names. Controllers and the error handler each have their own JSON settings.
+var enumNames = new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false);
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(enumNames));
 builder.Services
     .AddControllers()
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
-        new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)))
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(enumNames))
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = _ =>
         new BadRequestObjectResult(CustomerErrorHandler.Problem(
             400, "unreadable_request", "We couldn't read that request. Check that every value has the right format.")));

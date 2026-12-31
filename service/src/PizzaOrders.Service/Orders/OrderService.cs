@@ -25,6 +25,17 @@ public sealed class OrderService(IOrderRepository orders, QuoteService quotes, T
         return orders.Add(order, request) ? order : FindEarlierResult(request)!;
     }
 
+    /// <summary>Cancels an order that the kitchen hasn't started. Cancelling it again is not an error.</summary>
+    public Order Cancel(Guid id)
+    {
+        orders.TryMove(id, OrderStatus.NotStarted, OrderStatus.Cancelled, clock.GetUtcNow());
+
+        var order = Get(id);
+        return order.Status == OrderStatus.Cancelled
+            ? order
+            : throw new OrderLockedException(order, "The kitchen has started this order, so it can't be cancelled.");
+    }
+
     private Order? FindEarlierResult(OrderRequest request)
     {
         if (orders.FindRequest(request.Key) is not { } earlier)

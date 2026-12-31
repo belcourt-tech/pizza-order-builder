@@ -17,3 +17,9 @@ public sealed class RequestKeyReusedException()
 
 /// <summary>The kitchen asked for a status that can't follow the current one.</summary>
 public sealed class MoveRefusedException(string message) : Exception(message);
+
+/// <summary>The kitchen started the order first, or it is already finished, so the customer can't change it.</summary>
+public sealed class OrderLockedException(Order order, string message) : Exception(message)
+{
+    public Order Order => order;
+}

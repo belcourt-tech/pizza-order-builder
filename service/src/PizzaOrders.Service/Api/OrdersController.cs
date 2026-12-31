@@ -20,6 +20,9 @@ public sealed class OrdersController(OrderService orders, OrderDescriber describ
         [FromHeader(Name = KeyHeader), Required, StringLength(100)] string key, SaveOrderRequest request) =>
         OrderResponse.From(
             orders.Submit(key, request.Order.ToDraft(), new Money(request.ExpectedTotalCents)), describer);
+
+    [HttpPost("{id:guid}/cancel")]
+    public OrderResponse Cancel(Guid id) => OrderResponse.From(orders.Cancel(id), describer);
 }
 
 public sealed record SaveOrderRequest(DraftRequest Order, long ExpectedTotalCents);
