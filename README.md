@@ -101,7 +101,32 @@ curl http://localhost:5080/api/orders -H 'Content-Type: application/json' -H 'Id
 }'
 ```
 
-Run it twice and the same order ID comes back. A tip can also be `{ "kind": "Dollars", "value": "4.50" }`. An edit takes the same body and header as a submission, sent with `PUT` to the order's address.
+Run it twice and the same order ID comes back. A tip can also be `{ "kind": "Dollars", "value": "4.50" }`.
+
+For the rest, put that ID in place of `ORDER_ID`. Check an order:
+
+```sh
+curl http://localhost:5080/api/orders/ORDER_ID
+```
+
+Edit it, with the whole new order, its new total and a new key. This one drops the bacon:
+
+```sh
+curl -X PUT http://localhost:5080/api/orders/ORDER_ID -H 'Content-Type: application/json' -H 'Idempotency-Key: another-unique-text' -d '{
+  "order": {
+    "lines": [{ "sizeCode": "LARGE", "quantity": 2, "toppingCodes": ["PEPPERONI"] }],
+    "tip": { "kind": "Percent", "value": "15" },
+    "promoCode": "ILOVEPIZZA"
+  },
+  "expectedTotalCents": 2835
+}'
+```
+
+Cancel it:
+
+```sh
+curl -X POST http://localhost:5080/api/orders/ORDER_ID/cancel
+```
 
 | Status | `code` | Meaning |
 | --- | --- | --- |
