@@ -129,6 +129,7 @@ Run it twice and the same order ID comes back. A tip can also be `{ "kind": "Dol
 - An order holds one code. A new code that qualifies replaces the old one. A code that doesn't qualify is refused with a reason, and the old one stays.
 - If an order drops to $20.00 or less, SAVE5 goes off with a message. It comes back by itself when the order qualifies again.
 - Promo codes work in any letter case.
+- An empty tip box means no tip. The page never suggests or adds one.
 - Tips have at most two decimal places, up to 100% or $1,000. The limits are there to catch typing mistakes.
 
 **Orders**

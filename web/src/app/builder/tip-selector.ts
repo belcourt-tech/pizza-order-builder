@@ -33,7 +33,7 @@ import { Tip, TipKind } from '../api/order-types';
         autocomplete="off"
         maxlength="12"
         [attr.aria-label]="tip().kind === 'Percent' ? 'Tip percentage' : 'Tip in dollars'"
-        [placeholder]="tip().kind === 'Percent' ? '15' : '4.50'"
+        placeholder="No tip"
         [value]="tip().value"
         [class.is-invalid]="problem()"
         (input)="tipChanged.emit({ kind: tip().kind, value: value.value })"
