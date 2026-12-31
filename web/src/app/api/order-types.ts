@@ -70,3 +70,13 @@ export interface Promo {
   isActive: boolean;
   message: string | null;
 }
+
+export type OrderStatus = 'NotStarted' | 'Started' | 'ReadyForPickup' | 'Delivered' | 'Cancelled';
+
+export interface Order {
+  id: string;
+  status: OrderStatus;
+  statusText: string;
+  price: Price;
+  tip: Tip;
+}

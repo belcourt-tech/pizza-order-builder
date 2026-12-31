@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { CentsPipe } from '../api/cents.pipe';
+import { CentsPipe } from './cents.pipe';
 import { Price } from '../api/order-types';
 
 /** Every amount that adds up to the total. */

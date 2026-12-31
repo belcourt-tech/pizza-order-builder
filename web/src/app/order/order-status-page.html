@@ -1,0 +1,56 @@
+@if (store.notice(); as notice) {
+  <div class="alert alert-warning" role="alert">{{ notice }}</div>
+}
+@if (store.isOffline()) {
+  <div class="alert alert-warning" role="status">
+    We can't reach the restaurant right now. We'll keep trying, and this page may be out of date.
+  </div>
+}
+
+@if (store.order(); as order) {
+  <h1 class="h2 mb-1" role="status">{{ order.statusText }}</h1>
+  <p class="lead">{{ explanations[order.status] }}</p>
+
+  <div class="row g-4">
+    <section class="col-md-6" aria-label="Progress">
+      <div class="card">
+        <div class="card-body d-flex flex-column gap-3">
+          @if (order.status !== 'Cancelled') {
+            <ol class="list-group list-group-numbered">
+              @for (step of steps; track step.status) {
+                <li
+                  class="list-group-item"
+                  [class.list-group-item-success]="$index < currentStep()"
+                  [class.active]="$index === currentStep()"
+                  [attr.aria-current]="$index === currentStep() ? 'step' : null"
+                >
+                  {{ step.name }}
+                </li>
+              }
+            </ol>
+          }
+          <p class="mb-0 text-break">
+            <span class="d-block text-body-secondary small">Order ID</span>
+            {{ order.id }}
+          </p>
+          <p class="mb-0 small text-body-secondary">
+            Save this page's address to check your order later.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="col-md-6" aria-label="What you ordered">
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h5">What you ordered</h2>
+          <p>{{ order.price.description }}</p>
+          <app-receipt [price]="order.price" />
+        </div>
+      </div>
+    </section>
+  </div>
+  <a class="btn btn-outline-success mt-4" routerLink="/">Start another order</a>
+} @else if (!store.notice()) {
+  <p role="status">Loading your order…</p>
+}

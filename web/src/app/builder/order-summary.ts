@@ -1,6 +1,6 @@
 import { Component, input, signal } from '@angular/core';
 import { Price } from '../api/order-types';
-import { Receipt } from './receipt';
+import { Receipt } from '../shared/receipt';
 
 /** The running total, faded while a newer price is on its way. */
 @Component({

@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { CentsPipe } from '../api/cents.pipe';
+import { CentsPipe } from '../shared/cents.pipe';
 import { LineItemEditor } from './line-item-editor';
 import { OrderDraftStore } from './order-draft-store';
 import { OrderSummary } from './order-summary';

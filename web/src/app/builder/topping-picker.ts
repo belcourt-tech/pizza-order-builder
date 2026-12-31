@@ -1,5 +1,5 @@
 import { Component, input, output } from '@angular/core';
-import { CentsPipe } from '../api/cents.pipe';
+import { CentsPipe } from '../shared/cents.pipe';
 import { ToppingCategory } from '../api/order-types';
 
 /** One category of toppings, as buttons that switch on and off. */

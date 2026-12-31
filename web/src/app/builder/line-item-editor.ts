@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import { CentsPipe } from '../api/cents.pipe';
+import { CentsPipe } from '../shared/cents.pipe';
 import { Menu } from '../api/order-types';
 import { EditableLine } from './order-draft-store';
 import { ToppingPicker } from './topping-picker';

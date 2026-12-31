@@ -1,4 +1,4 @@
-import { Menu, Price } from './api/order-types';
+import { Menu, Order, Price } from './api/order-types';
 
 /** A short menu for component tests. */
 export const testMenu: Menu = {
@@ -30,6 +30,17 @@ export function priceOf(totalCents: number, changes: Partial<Price> = {}): Price
     tipCents: 0,
     totalCents,
     description: '',
+    ...changes,
+  };
+}
+
+export function orderOf(changes: Partial<Order> = {}): Order {
+  return {
+    id: 'order-1',
+    status: 'NotStarted',
+    statusText: 'Not Started',
+    price: priceOf(1278),
+    tip: { kind: 'Percent', value: '15.00' },
     ...changes,
   };
 }
