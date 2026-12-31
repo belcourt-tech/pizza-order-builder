@@ -200,6 +200,7 @@ I used Claude throughout. We talked through the brief and the pricing rules firs
 
 **Rejected or fixed**
 
+- In manual testing I found that the tip field was showing 15 but it wasn't reflected in the total, so I asked the AI to address it. The 15 was only example text in an empty box. The box now says "No tip" until a tip is typed.
 - For the percentage tip, Claude suggested basing it on the total after tax. I rejected that, because a tip shouldn't be charged on tax. It is based on the discounted price before tax.
 - While building, an error response sent the order status as a number instead of its name, because the error handler had separate JSON settings from the rest of the service. A test for a late cancel caught it, and both now share one setting.
 
