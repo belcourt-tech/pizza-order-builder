@@ -29,8 +29,18 @@ export interface DraftLine {
   toppingCodes: string[];
 }
 
+export type TipKind = 'Percent' | 'Dollars';
+
+/** The value is the text that the customer typed, such as "15" or "4.50". */
+export interface Tip {
+  kind: TipKind;
+  value: string;
+}
+
 export interface DraftOrder {
   lines: DraftLine[];
+  tip: Tip;
+  promoCode: string | null;
 }
 
 export interface Price {

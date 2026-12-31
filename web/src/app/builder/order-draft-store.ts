@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, EMPTY, map, of, switchMap } from 'rxjs';
-import { DraftLine, DraftOrder, Menu, Price } from '../api/order-types';
+import { DraftLine, DraftOrder, Menu, Price, Tip } from '../api/order-types';
 import { OrderApi } from '../api/order-api';
 import { Problem, readProblem } from '../api/problem';
 
@@ -32,6 +32,10 @@ export class OrderDraftStore {
   readonly menu = signal<Menu | null>(null);
   readonly loadError = signal('');
   readonly lines = signal<EditableLine[]>([]);
+  readonly tip = signal<Tip>({ kind: 'Percent', value: '' });
+  readonly promoCode = signal<string | null>(null);
+  readonly promoMessage = signal('');
+  readonly promoFailed = signal(false);
   readonly isEmpty = computed(() => this.lines().length === 0);
 
   /** What the service is asked to price. It becomes a new object on every change. */
@@ -41,6 +45,8 @@ export class OrderDraftStore {
       quantity,
       toppingCodes,
     })),
+    tip: this.tip(),
+    promoCode: this.promoCode(),
   }));
 
   private readonly quote = signal<Quote | null>(null);
@@ -66,7 +72,7 @@ export class OrderDraftStore {
       )
       .subscribe((quote) => {
         this.quote.set(quote);
-        if (quote.price) this.price.set(quote.price);
+        if (quote.price) this.showPrice(quote.price);
       });
   }
 
@@ -74,6 +80,53 @@ export class OrderDraftStore {
   refreshQuote(): void {
     this.quote.set(null);
     this.quoteAttempt.update((attempt) => attempt + 1);
+  }
+
+  /**
+   * Tries a code before keeping it. A code that is unknown or doesn't qualify is explained, and any code already on
+   * the order stays.
+   */
+  applyPromo(entered: string): void {
+    const code = entered.trim();
+    if (!code) return;
+
+    this.api.quote({ ...this.draft(), promoCode: code }).subscribe({
+      next: ({ promo }) => {
+        if (!promo?.isActive) return this.refusePromo(promo?.message ?? '');
+
+        const replaced = this.promoCode();
+        this.promoCode.set(promo.code);
+        this.showPromoMessage(
+          replaced && replaced !== promo.code
+            ? `${promo.code} replaced ${replaced}. You can use one code per order.`
+            : '',
+        );
+      },
+      error: (error) => this.refusePromo((readProblem(error) ?? NO_ANSWER).detail),
+    });
+  }
+
+  removePromo(): void {
+    this.promoCode.set(null);
+    this.showPromoMessage('');
+  }
+
+  private refusePromo(reason: string): void {
+    const current = this.promoCode();
+    this.showPromoMessage(current ? `${reason} ${current} is still on your order.` : reason, true);
+  }
+
+  private showPromoMessage(message: string, failed = false): void {
+    this.promoMessage.set(message);
+    this.promoFailed.set(failed);
+  }
+
+  private showPrice(price: Price): void {
+    const before = this.price()?.promo;
+    const now = price.promo;
+    if (now && before?.code === now.code && before.isActive !== now.isActive)
+      this.showPromoMessage(now.isActive ? `${now.code} is back on your order.` : '');
+    this.price.set(price);
   }
 
   private askForQuote(draft: DraftOrder) {

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Price } from '../api/order-types';
 import { priceOf } from '../testing';
 import { OrderDraftStore } from './order-draft-store';
 
@@ -68,5 +69,51 @@ describe('OrderDraftStore', () => {
     store.refreshQuote();
     nextQuote().flush(priceOf(1278));
     expect(store.canSubmit()).toBe(true);
+  });
+
+  describe('promo codes', () => {
+    const save5 = (isActive: boolean) => ({
+      promo: { code: 'SAVE5', isActive, message: isActive ? null : 'SAVE5 needs more.' },
+    });
+
+    /** Applies a code and answers the trial quote, which is sent without a pause. */
+    function tryCode(code: string, answer: Partial<Price>) {
+      store.applyPromo(code);
+      http.expectOne('/api/quotes').flush(priceOf(2000, answer));
+    }
+
+    beforeEach(() => {
+      store.addLine('LARGE');
+      nextQuote().flush(priceOf(1278));
+    });
+
+    it('replaces the current code and says so', () => {
+      tryCode('save5', save5(true));
+      tryCode('ilovepizza', { promo: { code: 'ILOVEPIZZA', isActive: true, message: null } });
+
+      expect(store.promoCode()).toBe('ILOVEPIZZA');
+      expect(store.promoMessage()).toContain('ILOVEPIZZA replaced SAVE5');
+    });
+
+    it("keeps the current code when a new one doesn't qualify", () => {
+      tryCode('ilovepizza', { promo: { code: 'ILOVEPIZZA', isActive: true, message: null } });
+      tryCode('save5', save5(false));
+
+      expect(store.promoCode()).toBe('ILOVEPIZZA');
+      expect(store.promoMessage()).toBe('SAVE5 needs more. ILOVEPIZZA is still on your order.');
+    });
+
+    it('keeps a code that stops qualifying and says when it is back', () => {
+      tryCode('save5', save5(true));
+      nextQuote().flush(priceOf(2000, save5(true)));
+
+      store.addLine('SMALL');
+      nextQuote().flush(priceOf(1000, save5(false)));
+      expect(store.draft().promoCode).toBe('SAVE5');
+
+      store.addLine('SMALL');
+      nextQuote().flush(priceOf(2000, save5(true)));
+      expect(store.promoMessage()).toBe('SAVE5 is back on your order.');
+    });
   });
 });

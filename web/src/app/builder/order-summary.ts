@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { Price } from '../api/order-types';
 import { Receipt } from './receipt';
 
@@ -15,10 +15,22 @@ import { Receipt } from './receipt';
     </div>
     @if (price(); as price) {
       <app-receipt [class.opacity-50]="isUpdating()" [price]="price" />
+      <button
+        type="button"
+        class="btn btn-link px-0"
+        [attr.aria-expanded]="showDescription()"
+        (click)="showDescription.set(!showDescription())"
+      >
+        {{ showDescription() ? 'Hide description' : 'Describe my order' }}
+      </button>
+      @if (showDescription()) {
+        <p class="bg-body-tertiary rounded p-3 mb-0">{{ price.description }}</p>
+      }
     }
   `,
 })
 export class OrderSummary {
   readonly price = input.required<Price | null>();
   readonly isUpdating = input.required<boolean>();
+  protected readonly showDescription = signal(false);
 }

@@ -3,10 +3,12 @@ import { CentsPipe } from '../api/cents.pipe';
 import { LineItemEditor } from './line-item-editor';
 import { OrderDraftStore } from './order-draft-store';
 import { OrderSummary } from './order-summary';
+import { PromoCodeBox } from './promo-code-box';
+import { TipSelector } from './tip-selector';
 
 @Component({
   selector: 'app-order-builder-page',
-  imports: [CentsPipe, LineItemEditor, OrderSummary],
+  imports: [CentsPipe, LineItemEditor, OrderSummary, PromoCodeBox, TipSelector],
   providers: [OrderDraftStore],
   templateUrl: './order-builder-page.html',
 })
