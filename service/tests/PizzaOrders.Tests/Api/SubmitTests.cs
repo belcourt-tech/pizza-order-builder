@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Dapper;
 using static PizzaOrders.Tests.Api.Drafts;
 
 namespace PizzaOrders.Tests.Api;
@@ -58,5 +59,68 @@ public sealed class SubmitTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, reply.Status);
         Assert.Contains("can't find an order", reply.Message);
+    }
+
+    [Fact]
+    public async Task The_same_request_sent_again_returns_the_same_order()
+    {
+        var first = await _orders.Submit("key-1", Example, 3123);
+        var retry = await _orders.Submit("key-1", Example, 3123);
+
+        Assert.Equal(HttpStatusCode.OK, retry.Status);
+        Assert.Equal(IdOf(first), IdOf(retry));
+        Assert.Equal(1, CountOrders());
+    }
+
+    [Fact]
+    public async Task Copies_that_arrive_together_place_one_order()
+    {
+        var replies = await Task.WhenAll(
+            Enumerable.Range(0, 20).Select(_ => Task.Run(() => _orders.Submit("key-1", Example, 3123))));
+
+        Assert.All(replies, reply => Assert.Equal(HttpStatusCode.OK, reply.Status));
+        Assert.Single(replies.Select(IdOf).Distinct());
+        Assert.Equal(1, CountOrders());
+    }
+
+    [Fact]
+    public async Task A_retry_after_a_price_change_still_returns_the_original_order()
+    {
+        var first = await _orders.Submit("key-1", Example, 3123);
+        using (var connection = _service.Files.Database.Open())
+            connection.Execute("UPDATE pizza_sizes SET price_cents = 2000 WHERE code = 'LARGE'");
+
+        var retry = await _orders.Submit("key-1", Example, 3123);
+
+        Assert.Equal(IdOf(first), IdOf(retry));
+        Assert.Equal(3123, retry.Body.GetProperty("price").GetProperty("totalCents").GetInt64());
+    }
+
+    [Fact]
+    public async Task The_same_key_with_a_different_order_is_refused()
+    {
+        await _orders.Submit("key-1", Example, 3123);
+        var other = await _orders.Submit("key-1", Of([Line("SMALL")]), 533);
+
+        Assert.Equal(HttpStatusCode.Conflict, other.Status);
+        Assert.Equal("key_reused", other.Code);
+        Assert.Equal(1, CountOrders());
+    }
+
+    [Fact]
+    public async Task A_refused_submission_can_use_its_key_again()
+    {
+        await _orders.Submit("key-1", Example, 3000);
+        var corrected = await _orders.Submit("key-1", Example, 3123);
+
+        Assert.Equal(HttpStatusCode.OK, corrected.Status);
+    }
+
+    private static string? IdOf(Reply reply) => reply.Body.GetProperty("id").GetString();
+
+    private long CountOrders()
+    {
+        using var connection = _service.Files.Database.Open();
+        return connection.ExecuteScalar<long>("SELECT COUNT(*) FROM orders");
     }
 }
