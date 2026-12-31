@@ -206,6 +206,4 @@ I used Claude throughout. We talked through the brief and the pricing rules firs
 
 **Verified personally**
 
-For testing, I ran through different combinations of orders and tried all the buttons and options available.
-
-> **TODO (Josh): replace this before submitting.** Name one specific behavior you checked yourself, and how.
+For testing, I ran through different combinations of orders and tried all the buttons and options available. I also verified, by hand in the running app, the scenario where someone submits an order, edits it, then saves the changes. These manual tests passed.
