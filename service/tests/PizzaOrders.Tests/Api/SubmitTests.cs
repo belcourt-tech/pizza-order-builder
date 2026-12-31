@@ -34,6 +34,20 @@ public sealed class SubmitTests : IDisposable
     }
 
     [Fact]
+    public async Task A_dollar_tip_is_saved_as_dollars()
+    {
+        var placed = await _orders.Submit("key-1", Of([Line("SMALL")], tipKind: "Dollars", tip: "4.50"), 983);
+        var found = await _orders.Get(IdOf(placed)!);
+
+        var tip = found.Body.GetProperty("tip");
+        Assert.Equal("Dollars", tip.GetProperty("kind").GetString());
+        Assert.Equal("4.50", tip.GetProperty("value").GetString());
+        var price = found.Body.GetProperty("price");
+        Assert.Equal(450, price.GetProperty("tipCents").GetInt64());
+        Assert.Equal(983, price.GetProperty("totalCents").GetInt64()); // 5.00 + 0.33 tax + 4.50 tip
+    }
+
+    [Fact]
     public async Task An_out_of_date_total_is_refused_with_the_new_price()
     {
         var reply = await _orders.Submit("key-1", Example, 3000);

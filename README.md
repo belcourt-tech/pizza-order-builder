@@ -62,7 +62,7 @@ I chose tests for the rules where a mistake costs someone money or a pizza:
 
 The service tests use a real SQLite file and real HTTP requests, because the guarantees live in the database.
 
-**Not covered:** page layout and accessibility, a browser test of the whole flow, behavior under heavy load, a disk that fills up, and more than one copy of the service.
+**Not covered:** the page's two screens and its promo box, receipt and **Place order** button have no automated tests, though the logic behind them does. They were tried in a browser instead. Also not covered are page layout and accessibility, behavior under heavy load, a disk that fills up, and more than one copy of the service.
 
 ## API
 

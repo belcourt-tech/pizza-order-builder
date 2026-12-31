@@ -41,6 +41,15 @@ public class PizzaPriceTests
         AssertRefused("from 1 to 100", Line("SMALL", quantity));
 
     [Fact]
+    public void An_order_can_have_up_to_50_lines()
+    {
+        var fifty = Enumerable.Repeat(Line("SMALL"), 50).ToArray();
+
+        Assert.Equal(new Money(25_000), Price(fifty).Subtotal);
+        AssertRefused("up to 50 different pizzas", [.. fifty, Line("SMALL")]);
+    }
+
+    [Fact]
     public void Unknown_choices_are_named_in_the_message()
     {
         AssertRefused("\"HUGE\" is not a pizza size", Line("HUGE"));

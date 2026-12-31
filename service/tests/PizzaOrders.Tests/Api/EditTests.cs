@@ -1,4 +1,5 @@
 using System.Net;
+using Dapper;
 using static PizzaOrders.Tests.Api.Drafts;
 
 namespace PizzaOrders.Tests.Api;
@@ -54,6 +55,20 @@ public sealed class EditTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, retry.Status);
         Assert.Equal("Started", retry.Body.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Copies_of_an_edit_that_arrive_together_are_saved_once()
+    {
+        var id = await _orders.SubmitExample();
+
+        var replies = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+            Task.Run(() => _orders.SaveEdit(id, "edit-1", SmallPizza, SmallPizzaTotal))));
+
+        Assert.All(replies, reply => Assert.Equal(HttpStatusCode.OK, reply.Status));
+        using var connection = _service.Files.Database.Open();
+        Assert.Equal(1, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM order_requests WHERE kind = 'Edit'"));
+        Assert.Equal(1, connection.ExecuteScalar<long>("SELECT COUNT(*) FROM order_lines"));
     }
 
     [Fact]
